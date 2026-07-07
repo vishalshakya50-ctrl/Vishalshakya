@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sarthi — Verified Mentorship Platform</title>
+  <meta name="description" content="Talk to verified mentors from India's premier institutes. First 2 minutes free." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 1.8l2.6 2 3.3-.4 1.2 3.1 3 1.5-.7 3.2 2 2.8-2 2.8.7 3.2-3 1.5-1.2 3.1-3.3-.4-2.6 2-2.6-2-3.3.4-1.2-3.1-3-1.5.7-3.2-2-2.8 2-2.8-.7-3.2 3-1.5L6.1 3.4l3.3.4z' fill='%230B7A6B'/><path d='M8.4 12.2l2.4 2.4 4.8-5' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round'/></svg>" />
+  <!-- React + Babel + Tailwind from CDN: no build step needed -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body { margin: 0; }</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+// ------------------------------------------------------------------
+// SARTHI — Verified mentorship platform (PRD demo build)
+// Single-file React implementation: discovery, wallet, timed chat,
+// recharge flow, graphic feed. All state in memory.
+// ------------------------------------------------------------------
+
+const C = {
+  ink: "#14213D",
+  inkSoft: "#3D4A66",
+  paper: "#F6F7F9",
+  card: "#FFFFFF",
+  line: "#E3E7EE",
+  amber: "#F3A712",
+  amberDark: "#C98604",
+  teal: "#0B7A6B",
+  tealSoft: "#E2F2EF",
+  coral: "#E4572E",
+  amberSoft: "#FDF3DD",
+};
+
+const FONT = `@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');`;
+
+const INSTITUTES = ["IIT Bombay", "IIM Ahmedabad", "IISc Bangalore", "AIIMS Delhi", "BITS Pilani", "NLS Bangalore"];
+const DOMAINS = ["Data Science", "Product Management", "UPSC / Govt Exams", "Medicine", "Core Engineering", "Law", "Finance"];
+
+const MENTORS = [
+  { id: 1, name: "Ananya Iyer", inst: "IIT Bombay", domain: "Data Science", followers: 4210, rating: 4.9, online: true, tag: "ML Engineer · ex-Google", bio: "Helping students crack ML interviews and build real portfolios." },
+  { id: 2, name: "Rohan Mehta", inst: "IIM Ahmedabad", domain: "Product Management", followers: 3860, rating: 4.8, online: true, tag: "Senior PM · Fintech", bio: "APM prep, case interviews, and transitioning from engineering to product." },
+  { id: 3, name: "Dr. Kavya Nair", inst: "AIIMS Delhi", domain: "Medicine", followers: 5120, rating: 4.9, online: false, tag: "Resident · Internal Medicine", bio: "NEET-PG strategy and honest talk about life in medicine." },
+  { id: 4, name: "Arjun Deshpande", inst: "IISc Bangalore", domain: "Core Engineering", followers: 1980, rating: 4.7, online: true, tag: "PhD · Robotics", bio: "Research careers, GATE prep, and getting into top labs." },
+  { id: 5, name: "Sneha Kulkarni", inst: "BITS Pilani", domain: "Finance", followers: 2740, rating: 4.8, online: true, tag: "Investment Analyst", bio: "CFA journey, finance placements, and off-campus hustle." },
+  { id: 6, name: "Vikram Rao", inst: "NLS Bangalore", domain: "Law", followers: 1560, rating: 4.6, online: false, tag: "Corporate Lawyer", bio: "CLAT mentoring and first-generation lawyer guidance." },
+  { id: 7, name: "Priya Sharma", inst: "IIT Bombay", domain: "UPSC / Govt Exams", followers: 6890, rating: 4.9, online: true, tag: "AIR 47 · UPSC CSE", bio: "Answer writing, optional selection, and staying sane through prep." },
+  { id: 8, name: "Karthik Menon", inst: "IIM Ahmedabad", domain: "Finance", followers: 3120, rating: 4.7, online: true, tag: "VC Associate", bio: "Breaking into venture capital and startup strategy roles." },
+];
+
+const FEED_SEED = [
+  { id: 101, mentorId: 7, title: "The 40-day answer writing sprint", sub: "One framework, daily reps, honest review.", likes: 1240, hues: ["#14213D", "#3D5A80"] },
+  { id: 102, mentorId: 1, title: "Your first ML project ≠ a tutorial clone", sub: "Pick a messy dataset. Ship something ugly. Iterate.", likes: 986, hues: ["#0B7A6B", "#14213D"] },
+  { id: 103, mentorId: 2, title: "Case interviews: structure > genius", sub: "The 4-box canvas I used at IIM-A placements.", likes: 861, hues: ["#C98604", "#E4572E"] },
+  { id: 104, mentorId: 5, title: "CFA L1 in 90 days — the real schedule", sub: "What I'd repeat and what I'd skip entirely.", likes: 644, hues: ["#3D5A80", "#0B7A6B"] },
+  { id: 105, mentorId: 4, title: "Cold-emailing professors that works", sub: "3 lines. One specific paper. One ask.", likes: 512, hues: ["#14213D", "#C98604"] },
+  { id: 106, mentorId: 3, title: "NEET-PG: revision beats coverage", sub: "My 3-pass system for the last 60 days.", likes: 1490, hues: ["#E4572E", "#14213D"] },
+];
+
+const MENTOR_REPLIES = [
+  "Good question — let me break that down for you.",
+  "I went through exactly this in my second year. Here's what worked:",
+  "Short answer: start smaller than you think you need to.",
+  "That's a common trap. Focus on fundamentals first, tools later.",
+  "Send me what you've tried so far and I'll point out the gaps.",
+];
+
+const TOKEN_PACKS = [
+  { tokens: 5, price: 99, label: "Starter" },
+  { tokens: 15, price: 249, label: "Popular", best: true },
+  { tokens: 40, price: 549, label: "Power" },
+];
+
+const RATES = { chat: 1, voice: 2, video: 3 };
+const CHANNEL_META = {
+  chat: { label: "Chat", icon: "💬" },
+  voice: { label: "Voice call", icon: "📞" },
+  video: { label: "Video call", icon: "🎥" },
+};
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+// ---------- small building blocks ----------
+
+function VerifiedSeal({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-label="Verified mentor">
+      <path d="M12 1.8l2.6 2 3.3-.4 1.2 3.1 3 1.5-.7 3.2 2 2.8-2 2.8.7 3.2-3 1.5-1.2 3.1-3.3-.4-2.6 2-2.6-2-3.3.4-1.2-3.1-3-1.5.7-3.2-2-2.8 2-2.8-.7-3.2 3-1.5L6.1 3.4l3.3.4z" fill={C.teal} />
+      <path d="M8.4 12.2l2.4 2.4 4.8-5" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Avatar({ name, size = 44, ring }) {
+  const initials = name.split(" ").map((w) => w[0]).slice(0, 2).join("");
+  const hue = (name.charCodeAt(0) * 7 + name.length * 31) % 360;
+  return (
+    <div
+      className="flex items-center justify-center rounded-full font-semibold select-none shrink-0"
+      style={{
+        width: size, height: size,
+        background: `linear-gradient(135deg, hsl(${hue},45%,30%), hsl(${(hue + 40) % 360},50%,45%))`,
+        color: "#fff", fontSize: size * 0.36, fontFamily: "'Space Grotesk',sans-serif",
+        boxShadow: ring ? `0 0 0 2px #fff, 0 0 0 4px ${C.teal}` : "none",
+      }}
+    >
+      {initials}
+    </div>
+  );
+}
+
+function TokenChip({ tokens, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center gap-2 rounded-full px-3 py-1 font-semibold text-sm transition-transform hover:scale-105"
+      style={{ background: C.amberSoft, color: C.amberDark, border: `1px solid ${C.amber}` }}
+    >
+      <span className="inline-block w-4 h-4 rounded-full" style={{ background: `radial-gradient(circle at 35% 30%, #FFD97A, ${C.amber})`, boxShadow: `inset 0 0 0 2px ${C.amberDark}22` }} />
+      {tokens} tokens
+      <span className="font-normal" style={{ color: C.inkSoft }}>+ Add</span>
+    </button>
+  );
+}
+
+// ---------- main app ----------
+
+function SarthiApp() {
+  const [view, setView] = useState("discover"); // discover | feed | chat
+  const [tokens, setTokens] = useState(0);
+  const [trialsUsed, setTrialsUsed] = useState({}); // mentorId -> true
+  const [follows, setFollows] = useState({});
+  const [feed, setFeed] = useState(FEED_SEED);
+  const [liked, setLiked] = useState({});
+  const [filters, setFilters] = useState({ inst: "All", domain: "All", onlineOnly: false, sort: "popular" });
+  const [chat, setChat] = useState(null); // {mentor, seconds, messages, running, mode}
+  const [showRecharge, setShowRecharge] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [rateModal, setRateModal] = useState(null); // mentor to rate
+  const [input, setInput] = useState("");
+  const timerRef = useRef(null);
+  const bottomRef = useRef(null);
+
+  const notify = (msg) => { setToast(msg); setTimeout(() => setToast(null), 2600); };
+
+  // session countdown
+  useEffect(() => {
+    if (chat && chat.running) {
+      timerRef.current = setInterval(() => {
+        setChat((c) => {
+          if (!c) return c;
+          if (c.seconds <= 1) {
+            clearInterval(timerRef.current);
+            return { ...c, seconds: 0, running: false };
+          }
+          return { ...c, seconds: c.seconds - 1 };
+        });
+      }, 1000);
+      return () => clearInterval(timerRef.current);
+    }
+  }, [chat && chat.running, chat && chat.mentor.id]);
+
+  // when session hits zero, prompt recharge
+  useEffect(() => {
+    if (chat && chat.seconds === 0 && !chat.running && chat.started) setShowRecharge(true);
+  }, [chat && chat.seconds, chat && chat.running]);
+
+  useEffect(() => { bottomRef.current && bottomRef.current.scrollIntoView({ behavior: "smooth" }); }, [chat && chat.messages.length]);
+
+  const startSession = (m, channel = "chat") => {
+    const rate = RATES[channel];
+    const trialFree = !trialsUsed[m.id];
+    if (!trialFree && tokens < rate) {
+      setChat({ mentor: m, channel, seconds: 0, messages: [], running: false, started: false, mode: "token", muted: false, camOff: false });
+      setView("chat"); setShowRecharge(true); return;
+    }
+    let secs, mode;
+    if (trialFree) { secs = 120; mode = "trial"; setTrialsUsed((t) => ({ ...t, [m.id]: true })); }
+    else { secs = 60; mode = "token"; setTokens((t) => t - rate); }
+    setChat({
+      mentor: m, channel, seconds: secs, running: true, started: true, mode, muted: false, camOff: false,
+      messages: channel === "chat"
+        ? [{ from: "mentor", text: `Hi, I'm ${m.name.split(" ")[0]}! ${trialFree ? "You have a free 2-minute trial with me — " : ""}What would you like help with?` }]
+        : [{ from: "system", text: `${CHANNEL_META[channel].label} connected with ${m.name.split(" ")[0]}.` }],
+    });
+    setView("chat");
+  };
+
+  const extendWithToken = () => {
+    if (!chat) return;
+    const rate = RATES[chat.channel];
+    if (tokens < rate) return;
+    setTokens((t) => t - rate);
+    setChat((c) => ({ ...c, seconds: c.seconds + 60, running: true, started: true, mode: "token" }));
+    setShowRecharge(false);
+    notify(`Session extended by 1 minute (−${rate} token${rate > 1 ? "s" : ""})`);
+  };
+
+  const switchChannel = (channel) => {
+    if (!chat || chat.channel === channel) return;
+    setChat((c) => ({
+      ...c, channel,
+      messages: [...c.messages, { from: "system", text: channel === "chat" ? "Switched back to text chat." : `Switched to ${CHANNEL_META[channel].label.toLowerCase()}.` }],
+    }));
+    notify(`${CHANNEL_META[channel].label} — extensions now ${RATES[channel]} token${RATES[channel] > 1 ? "s" : ""}/min`);
+  };
+
+  const buyPack = (pack) => {
+    setTokens((t) => t + pack.tokens);
+    setShowRecharge(false);
+    notify(`Wallet recharged: +${pack.tokens} tokens (₹${pack.price})`);
+  };
+
+  const send = () => {
+    if (!input.trim() || !chat || !chat.running) return;
+    const text = input.trim();
+    setInput("");
+    setChat((c) => ({ ...c, messages: [...c.messages, { from: "me", text }] }));
+    const reply = MENTOR_REPLIES[Math.floor(Math.random() * MENTOR_REPLIES.length)];
+    setTimeout(() => {
+      setChat((c) => (c && c.running ? { ...c, messages: [...c.messages, { from: "mentor", text: reply }] } : c));
+    }, 900 + Math.random() * 900);
+  };
+
+  const endSession = () => {
+    clearInterval(timerRef.current);
+    const m = chat.mentor;
+    setChat(null); setShowRecharge(false); setView("discover"); setRateModal(m);
+  };
+
+  const toggleFollow = (id) => {
+    setFollows((f) => {
+      const next = { ...f, [id]: !f[id] };
+      notify(next[id] ? "Following mentor — you'll see their posts first" : "Unfollowed");
+      return next;
+    });
+  };
+
+  const toggleLike = (postId) => {
+    setLiked((l) => {
+      const isLiked = !l[postId];
+      setFeed((fd) => fd.map((p) => (p.id === postId ? { ...p, likes: p.likes + (isLiked ? 1 : -1) } : p)));
+      return { ...l, [postId]: isLiked };
+    });
+  };
+
+  // filtering
+  let list = MENTORS.filter(
+    (m) => (filters.inst === "All" || m.inst === filters.inst) &&
+           (filters.domain === "All" || m.domain === filters.domain) &&
+           (!filters.onlineOnly || m.online)
+  );
+  list = [...list].sort((a, b) =>
+    filters.sort === "popular" ? b.followers - a.followers :
+    filters.sort === "rating" ? b.rating - a.rating : a.name.localeCompare(b.name)
+  );
+
+  const trending = [...feed].sort((a, b) => b.likes - a.likes);
+  const mentorById = (id) => MENTORS.find((m) => m.id === id);
+
+  return (
+    <div className="min-h-screen" style={{ background: C.paper, color: C.ink, fontFamily: "'Inter',sans-serif" }}>
+      <style>{FONT}</style>
+      <style>{`
+        .disp { font-family:'Space Grotesk',sans-serif; }
+        .card-hover { transition: box-shadow .18s ease, transform .18s ease; }
+        .card-hover:hover { box-shadow: 0 10px 28px rgba(20,33,61,.12); transform: translateY(-2px); }
+        select:focus, input:focus, button:focus-visible { outline: 2px solid ${C.teal}; outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { .card-hover, .card-hover:hover { transition:none; transform:none; } }
+      `}</style>
+
+      {/* ---------- header ---------- */}
+      <header className="sticky top-0 z-30 border-b" style={{ background: "rgba(246,247,249,.92)", backdropFilter: "blur(8px)", borderColor: C.line }}>
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4">
+          <button onClick={() => setView("discover")} className="disp font-bold text-xl tracking-tight flex items-center gap-2">
+            <VerifiedSeal size={22} /> Sarthi
+          </button>
+          <nav className="hidden sm:flex gap-1 text-sm font-medium ml-2">
+            {[["discover", "Discover"], ["feed", "Feed"]].map(([k, label]) => (
+              <button key={k} onClick={() => setView(k)}
+                className="px-3 py-1.5 rounded-full"
+                style={view === k ? { background: C.ink, color: "#fff" } : { color: C.inkSoft }}>
+                {label}
+              </button>
+            ))}
+            {chat && (
+              <button onClick={() => setView("chat")} className="px-3 py-1.5 rounded-full flex items-center gap-1.5"
+                style={view === "chat" ? { background: C.ink, color: "#fff" } : { color: C.coral }}>
+                <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: C.coral }} />
+                Live chat
+              </button>
+            )}
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <TokenChip tokens={tokens} onClick={() => setShowRecharge(true)} />
+            <Avatar name="You Student" size={34} />
+          </div>
+        </div>
+        {/* mobile nav */}
+        <div className="sm:hidden flex gap-1 px-4 pb-2 text-sm font-medium">
+          {[["discover", "Discover"], ["feed", "Feed"], ...(chat ? [["chat", "● Live"]] : [])].map(([k, label]) => (
+            <button key={k} onClick={() => setView(k)} className="px-3 py-1 rounded-full"
+              style={view === k ? { background: C.ink, color: "#fff" } : { color: k === "chat" ? C.coral : C.inkSoft }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 pb-24">
+
+        {/* ================= DISCOVER ================= */}
+        {view === "discover" && (
+          <>
+            <section className="pt-10 pb-8">
+              <p className="text-xs font-semibold tracking-widest uppercase" style={{ color: C.teal }}>Every mentor verified · Institute-checked</p>
+              <h1 className="disp font-bold leading-tight mt-2" style={{ fontSize: "clamp(1.8rem, 4.5vw, 3rem)" }}>
+                Talk to someone who's<br />already walked your path.
+              </h1>
+              <p className="mt-3 max-w-xl" style={{ color: C.inkSoft }}>
+                Verified mentors from India's premier institutes. Your first 2 minutes with every mentor are free — then extend with tokens, minute by minute.
+              </p>
+            </section>
+
+            {/* filters */}
+            <div className="flex flex-wrap items-center gap-2 mb-6 p-3 rounded-2xl" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+              <select className="text-sm rounded-lg px-3 py-2" style={{ border: `1px solid ${C.line}`, background: C.paper }}
+                value={filters.inst} onChange={(e) => setFilters({ ...filters, inst: e.target.value })} aria-label="Filter by institute">
+                <option>All</option>{INSTITUTES.map((i) => <option key={i}>{i}</option>)}
+              </select>
+              <select className="text-sm rounded-lg px-3 py-2" style={{ border: `1px solid ${C.line}`, background: C.paper }}
+                value={filters.domain} onChange={(e) => setFilters({ ...filters, domain: e.target.value })} aria-label="Filter by expertise">
+                <option>All</option>{DOMAINS.map((d) => <option key={d}>{d}</option>)}
+              </select>
+              <select className="text-sm rounded-lg px-3 py-2" style={{ border: `1px solid ${C.line}`, background: C.paper }}
+                value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })} aria-label="Sort mentors">
+                <option value="popular">Most followed</option>
+                <option value="rating">Highest rated</option>
+                <option value="name">Name A–Z</option>
+              </select>
+              <label className="flex items-center gap-2 text-sm ml-1 cursor-pointer select-none">
+                <input type="checkbox" checked={filters.onlineOnly} onChange={(e) => setFilters({ ...filters, onlineOnly: e.target.checked })} />
+                Available now
+              </label>
+              <span className="ml-auto text-xs" style={{ color: C.inkSoft }}>{list.length} mentors</span>
+            </div>
+
+            {/* mentor grid */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((m) => (
+                <article key={m.id} className="card-hover rounded-2xl p-5 flex flex-col" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                  <div className="flex items-start gap-3">
+                    <Avatar name={m.name} ring={m.online} />
+                    <div className="min-w-0">
+                      <h3 className="disp font-semibold flex items-center gap-1.5 truncate">{m.name} <VerifiedSeal /></h3>
+                      <p className="text-xs" style={{ color: C.teal }}>{m.inst}</p>
+                      <p className="text-xs mt-0.5" style={{ color: C.inkSoft }}>{m.tag}</p>
+                    </div>
+                  </div>
+                  <p className="text-sm mt-3 flex-1" style={{ color: C.inkSoft }}>{m.bio}</p>
+                  <div className="flex items-center gap-3 text-xs mt-3" style={{ color: C.inkSoft }}>
+                    <span className="font-semibold" style={{ color: C.ink }}>★ {m.rating}</span>
+                    <span>{m.followers.toLocaleString("en-IN")} followers</span>
+                    <span className="ml-auto flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full" style={{ background: m.online ? C.teal : C.line }} />
+                      {m.online ? "Online" : "Offline"}
+                    </span>
+                  </div>
+                  <div className="flex gap-2 mt-4">
+                    <button onClick={() => startSession(m, "chat")} disabled={!m.online}
+                      className="flex-1 rounded-xl py-2 text-sm font-semibold disabled:opacity-40"
+                      style={{ background: C.ink, color: "#fff" }}>
+                      {trialsUsed[m.id] ? "Chat · 1 tk/min" : "Chat free · 2 min"}
+                    </button>
+                    <button onClick={() => startSession(m, "voice")} disabled={!m.online}
+                      title="Voice call · 2 tokens/min" aria-label={`Voice call with ${m.name}`}
+                      className="rounded-xl px-3 py-2 text-base disabled:opacity-40 card-hover"
+                      style={{ border: `1px solid ${C.line}`, background: C.paper }}>📞</button>
+                    <button onClick={() => startSession(m, "video")} disabled={!m.online}
+                      title="Video call · 3 tokens/min" aria-label={`Video call with ${m.name}`}
+                      className="rounded-xl px-3 py-2 text-base disabled:opacity-40 card-hover"
+                      style={{ border: `1px solid ${C.line}`, background: C.paper }}>🎥</button>
+                    <button onClick={() => toggleFollow(m.id)} className="rounded-xl px-3 py-2 text-xs font-semibold"
+                      style={follows[m.id] ? { background: C.tealSoft, color: C.teal } : { border: `1px solid ${C.line}`, color: C.inkSoft }}>
+                      {follows[m.id] ? "Following" : "Follow"}
+                    </button>
+                  </div>
+                  <p className="text-xs mt-2 text-center" style={{ color: C.inkSoft }}>💬 1 · 📞 2 · 🎥 3 tokens/min</p>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* ================= FEED ================= */}
+        {view === "feed" && (
+          <>
+            <section className="pt-10 pb-6">
+              <h1 className="disp font-bold text-3xl">Mentor feed</h1>
+              <p className="mt-1 text-sm" style={{ color: C.inkSoft }}>Graphics only, mentor-made. Trending posts rise to the top.</p>
+            </section>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {trending.map((p, i) => {
+                const m = mentorById(p.mentorId);
+                return (
+                  <article key={p.id} className="card-hover rounded-2xl overflow-hidden flex flex-col" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                    {/* the graphic */}
+                    <div className="relative p-6 flex flex-col justify-end" style={{ minHeight: 190, background: `linear-gradient(140deg, ${p.hues[0]}, ${p.hues[1]})` }}>
+                      {i === 0 && <span className="absolute top-3 right-3 text-xs font-bold px-2 py-1 rounded-full" style={{ background: C.amber, color: C.ink }}>🔥 Trending #1</span>}
+                      <h3 className="disp font-bold text-lg leading-snug" style={{ color: "#fff" }}>{p.title}</h3>
+                      <p className="text-sm mt-1" style={{ color: "rgba(255,255,255,.85)" }}>{p.sub}</p>
+                    </div>
+                    <div className="flex items-center gap-2 p-3">
+                      <Avatar name={m.name} size={30} />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold flex items-center gap-1 truncate">{m.name} <VerifiedSeal size={13} /></p>
+                        <p className="text-xs" style={{ color: C.inkSoft }}>{m.inst}</p>
+                      </div>
+                      <div className="ml-auto flex items-center gap-2">
+                        <button onClick={() => toggleLike(p.id)} className="text-sm font-semibold px-2.5 py-1 rounded-full"
+                          style={liked[p.id] ? { background: "#FDE8E2", color: C.coral } : { border: `1px solid ${C.line}`, color: C.inkSoft }}>
+                          ♥ {p.likes.toLocaleString("en-IN")}
+                        </button>
+                        <button onClick={() => toggleFollow(m.id)} className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                          style={follows[m.id] ? { background: C.tealSoft, color: C.teal } : { border: `1px solid ${C.line}`, color: C.inkSoft }}>
+                          {follows[m.id] ? "Following" : "Follow"}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* ================= CHAT ================= */}
+        {view === "chat" && chat && (
+          <div className="pt-6 max-w-2xl mx-auto">
+            <div className="rounded-2xl overflow-hidden flex flex-col" style={{ background: C.card, border: `1px solid ${C.line}`, height: "72vh", minHeight: 460 }}>
+              {/* chat header with timer ring */}
+              <div className="flex items-center gap-3 px-4 py-3 border-b" style={{ borderColor: C.line }}>
+                <Avatar name={chat.mentor.name} size={38} ring={chat.mentor.online} />
+                <div className="min-w-0">
+                  <p className="disp font-semibold flex items-center gap-1.5 truncate">{chat.mentor.name} <VerifiedSeal size={14} /></p>
+                  <p className="text-xs" style={{ color: C.inkSoft }}>
+                    {chat.mentor.inst} · {CHANNEL_META[chat.channel].icon} {CHANNEL_META[chat.channel].label} · {chat.mode === "trial" ? "Free trial" : `${RATES[chat.channel]} tk/min`}
+                  </p>
+                </div>
+                <div className="ml-auto flex items-center gap-3">
+                  {/* signature: token-timer ring */}
+                  <div className="relative w-12 h-12" role="timer" aria-label={`Time remaining ${fmt(chat.seconds)}`}>
+                    <svg viewBox="0 0 48 48" className="w-12 h-12 -rotate-90">
+                      <circle cx="24" cy="24" r="20" fill="none" stroke={C.line} strokeWidth="4" />
+                      <circle cx="24" cy="24" r="20" fill="none"
+                        stroke={chat.seconds <= 20 ? C.coral : C.amber} strokeWidth="4" strokeLinecap="round"
+                        strokeDasharray={2 * Math.PI * 20}
+                        strokeDashoffset={2 * Math.PI * 20 * (1 - chat.seconds / (chat.mode === "trial" ? 120 : 60))}
+                        style={{ transition: "stroke-dashoffset 1s linear, stroke .3s" }} />
+                    </svg>
+                    <span className="absolute inset-0 flex items-center justify-center text-xs font-bold"
+                      style={{ color: chat.seconds <= 20 ? C.coral : C.ink }}>{fmt(chat.seconds)}</span>
+                  </div>
+                  <button onClick={endSession} className="text-xs font-semibold px-3 py-2 rounded-xl" style={{ background: "#FDE8E2", color: C.coral }}>End</button>
+                </div>
+              </div>
+
+              {/* channel switcher */}
+              <div className="flex items-center gap-2 px-4 py-2 border-b text-xs" style={{ borderColor: C.line, background: C.paper }}>
+                <span style={{ color: C.inkSoft }}>Continue on:</span>
+                {["chat", "voice", "video"].map((ch) => (
+                  <button key={ch} onClick={() => switchChannel(ch)}
+                    className="px-2.5 py-1 rounded-full font-semibold"
+                    style={chat.channel === ch ? { background: C.ink, color: "#fff" } : { border: `1px solid ${C.line}`, color: C.inkSoft }}>
+                    {CHANNEL_META[ch].icon} {CHANNEL_META[ch].label} · {RATES[ch]} tk/min
+                  </button>
+                ))}
+              </div>
+
+              {chat.channel === "chat" ? (
+                <>
+                  {/* messages */}
+                  <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+                    {chat.messages.map((msg, i) =>
+                      msg.from === "system" ? (
+                        <div key={i} className="text-center text-xs py-1" style={{ color: C.inkSoft }}>— {msg.text} —</div>
+                      ) : (
+                        <div key={i} className={`flex ${msg.from === "me" ? "justify-end" : "justify-start"}`}>
+                          <div className="max-w-xs sm:max-w-sm rounded-2xl px-4 py-2.5 text-sm leading-relaxed"
+                            style={msg.from === "me"
+                              ? { background: C.ink, color: "#fff", borderBottomRightRadius: 6 }
+                              : { background: C.paper, border: `1px solid ${C.line}`, borderBottomLeftRadius: 6 }}>
+                            {msg.text}
+                          </div>
+                        </div>
+                      )
+                    )}
+                    {!chat.running && chat.started && (
+                      <div className="text-center text-xs py-2 font-medium" style={{ color: C.coral }}>
+                        Session time exhausted — recharge to continue this conversation.
+                      </div>
+                    )}
+                    <div ref={bottomRef} />
+                  </div>
+
+                  {/* composer */}
+                  <div className="flex gap-2 p-3 border-t" style={{ borderColor: C.line }}>
+                    <input
+                      value={input} onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && send()}
+                      disabled={!chat.running}
+                      placeholder={chat.running ? "Ask your question…" : "Session paused — add tokens to resume"}
+                      className="flex-1 rounded-xl px-4 py-2.5 text-sm disabled:opacity-50"
+                      style={{ border: `1px solid ${C.line}`, background: C.paper }}
+                    />
+                    <button onClick={send} disabled={!chat.running} className="rounded-xl px-5 text-sm font-semibold disabled:opacity-40" style={{ background: C.teal, color: "#fff" }}>
+                      Send
+                    </button>
+                  </div>
+                </>
+              ) : (
+                /* ---------- voice / video call stage ---------- */
+                <div className="flex-1 flex flex-col items-center justify-center relative p-6"
+                  style={{ background: chat.channel === "video" ? `linear-gradient(150deg, ${C.ink}, #2A3B5E)` : C.paper }}>
+
+                  {chat.channel === "video" && (
+                    /* self-view picture-in-picture */
+                    <div className="absolute bottom-24 right-4 w-24 h-32 rounded-xl flex items-center justify-center text-xs font-semibold"
+                      style={{ background: chat.camOff ? "#0D1526" : "linear-gradient(135deg,#3D5A80,#0B7A6B)", color: "rgba(255,255,255,.85)", border: "2px solid rgba(255,255,255,.25)" }}>
+                      {chat.camOff ? "Camera off" : "You"}
+                    </div>
+                  )}
+
+                  {/* mentor presence with pulse rings */}
+                  <div className="relative flex items-center justify-center">
+                    {chat.running && (
+                      <>
+                        <span className="absolute rounded-full animate-ping" style={{ width: 110, height: 110, background: chat.channel === "video" ? "rgba(255,255,255,.12)" : "rgba(11,122,107,.15)" }} />
+                        <span className="absolute rounded-full" style={{ width: 130, height: 130, border: `1px solid ${chat.channel === "video" ? "rgba(255,255,255,.2)" : C.tealSoft}` }} />
+                      </>
+                    )}
+                    <Avatar name={chat.mentor.name} size={88} ring={chat.running} />
+                  </div>
+
+                  <p className="disp font-bold text-lg mt-5 flex items-center gap-1.5" style={{ color: chat.channel === "video" ? "#fff" : C.ink }}>
+                    {chat.mentor.name} <VerifiedSeal size={15} />
+                  </p>
+                  <p className="text-sm mt-1" style={{ color: chat.channel === "video" ? "rgba(255,255,255,.7)" : C.inkSoft }}>
+                    {chat.running
+                      ? `${CHANNEL_META[chat.channel].label} in progress · ${fmt(chat.seconds)} left`
+                      : chat.started ? "Call paused — time exhausted. Recharge to reconnect." : "Waiting to connect — add tokens to start."}
+                  </p>
+                  {chat.running && chat.muted && (
+                    <p className="text-xs mt-1 font-semibold" style={{ color: C.coral }}>Your mic is muted</p>
+                  )}
+
+                  {/* call controls */}
+                  <div className="flex items-center gap-3 mt-8">
+                    <button onClick={() => setChat((c) => ({ ...c, muted: !c.muted }))}
+                      aria-label={chat.muted ? "Unmute microphone" : "Mute microphone"}
+                      className="w-12 h-12 rounded-full text-lg"
+                      style={chat.muted ? { background: C.coral, color: "#fff" } : { background: chat.channel === "video" ? "rgba(255,255,255,.15)" : C.card, border: `1px solid ${C.line}` }}>
+                      {chat.muted ? "🔇" : "🎙️"}
+                    </button>
+                    {chat.channel === "video" && (
+                      <button onClick={() => setChat((c) => ({ ...c, camOff: !c.camOff }))}
+                        aria-label={chat.camOff ? "Turn camera on" : "Turn camera off"}
+                        className="w-12 h-12 rounded-full text-lg"
+                        style={chat.camOff ? { background: C.coral, color: "#fff" } : { background: "rgba(255,255,255,.15)", border: "1px solid rgba(255,255,255,.25)" }}>
+                        {chat.camOff ? "🚫" : "📷"}
+                      </button>
+                    )}
+                    <button onClick={endSession} aria-label="End call"
+                      className="w-14 h-14 rounded-full text-xl font-bold"
+                      style={{ background: C.coral, color: "#fff", boxShadow: "0 6px 18px rgba(228,87,46,.4)" }}>
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ================= RECHARGE MODAL ================= */}
+      {showRecharge && (
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(20,33,61,.45)" }} role="dialog" aria-modal="true" aria-label="Recharge wallet">
+          <div className="w-full max-w-md rounded-2xl p-6" style={{ background: C.card }}>
+            <h2 className="disp font-bold text-xl">
+              {chat && chat.seconds === 0 && chat.started ? "Time's up — keep the conversation going" : "Recharge your wallet"}
+            </h2>
+            <p className="text-sm mt-1" style={{ color: C.inkSoft }}>Per minute: 💬 chat 1 token · 📞 voice 2 · 🎥 video 3. Tokens never expire.</p>
+
+            {chat && tokens >= RATES[chat.channel] && (
+              <button onClick={extendWithToken} className="w-full mt-4 rounded-xl py-3 font-semibold text-sm" style={{ background: C.teal, color: "#fff" }}>
+                Use {RATES[chat.channel]} token{RATES[chat.channel] > 1 ? "s" : ""} → extend {CHANNEL_META[chat.channel].label.toLowerCase()} 1 minute ({tokens} left)
+              </button>
+            )}
+
+            <div className="grid grid-cols-3 gap-3 mt-4">
+              {TOKEN_PACKS.map((p) => (
+                <button key={p.tokens} onClick={() => buyPack(p)}
+                  className="relative rounded-xl p-3 text-center card-hover"
+                  style={{ border: `2px solid ${p.best ? C.amber : C.line}`, background: p.best ? C.amberSoft : C.card }}>
+                  {p.best && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 text-xs font-bold px-2 rounded-full" style={{ background: C.amber, color: C.ink }}>Best value</span>}
+                  <p className="disp font-bold text-lg">{p.tokens}</p>
+                  <p className="text-xs" style={{ color: C.inkSoft }}>tokens</p>
+                  <p className="text-sm font-semibold mt-1">₹{p.price}</p>
+                </button>
+              ))}
+            </div>
+
+            <button onClick={() => setShowRecharge(false)} className="w-full mt-4 text-sm py-2" style={{ color: C.inkSoft }}>
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================= RATING MODAL ================= */}
+      {rateModal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4" style={{ background: "rgba(20,33,61,.45)" }} role="dialog" aria-modal="true" aria-label="Rate your session">
+          <div className="w-full max-w-sm rounded-2xl p-6 text-center" style={{ background: C.card }}>
+            <Avatar name={rateModal.name} size={52} />
+            <h2 className="disp font-bold text-lg mt-3">How was your chat with {rateModal.name.split(" ")[0]}?</h2>
+            <div className="flex justify-center gap-2 mt-4">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <button key={s} onClick={() => { setRateModal(null); notify(`Thanks — you rated ${s} star${s > 1 ? "s" : ""}`); }}
+                  className="text-3xl transition-transform hover:scale-125" aria-label={`Rate ${s} stars`} style={{ color: C.amber }}>★</button>
+              ))}
+            </div>
+            <button onClick={() => setRateModal(null)} className="mt-4 text-sm" style={{ color: C.inkSoft }}>Skip</button>
+          </div>
+        </div>
+      )}
+
+      {/* toast */}
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-sm font-medium shadow-lg"
+          style={{ background: C.ink, color: "#fff" }}>
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<SarthiApp />);
+  </script>
+</body>
+</html>
